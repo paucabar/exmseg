@@ -1,0 +1,226 @@
+import csv
+import json
+import random
+from pathlib import Path
+
+import numpy as np
+import tifffile
+
+
+def normalise_volume(image: np.ndarray) -> np.ndarray:
+    """Clip to 1st–99th percentile and scale to [0, 1]."""
+    lo, hi = np.percentile(image, 1), np.percentile(image, 99)
+    if hi == lo:
+        return np.zeros_like(image, dtype=np.float32)
+    return np.clip((image.astype(np.float32) - lo) / (hi - lo), 0.0, 1.0)
+
+
+def load_semantic_label(labels_dir: Path) -> tuple[np.ndarray, list[str]]:
+    """
+    Build a multi-class semantic label from per-organelle TIFF files.
+
+    Files in labels_dir are sorted alphabetically; class indices are assigned
+    1, 2, 3, ... in that order. Any nonzero pixel in a label file → foreground.
+    Conflicts (pixel claimed by two classes) resolved by higher class index winning.
+
+    Returns
+    -------
+    semantic : (Z, Y, X) uint8 array with values 0, 1, ..., N
+    class_names : list of organelle names (alphabetical order, 1-indexed)
+    """
+    label_files = sorted(labels_dir.glob("*.tif"))
+    if not label_files:
+        raise FileNotFoundError(f"No .tif files found in {labels_dir}")
+
+    ref = tifffile.imread(str(label_files[0]))
+    semantic = np.zeros(ref.shape, dtype=np.uint8)
+    class_names = []
+
+    for class_idx, fpath in enumerate(label_files, start=1):
+        lbl = tifffile.imread(str(fpath))
+        if lbl.shape != ref.shape:
+            raise ValueError(f"Shape mismatch: {fpath.name} {lbl.shape} vs {ref.shape}")
+        semantic[lbl > 0] = class_idx
+        class_names.append(fpath.stem)
+
+    return semantic, class_names
+
+
+def extract_patches(
+    image: np.ndarray,
+    semantic: np.ndarray,
+    n_patches: int,
+    patch_depth: int,
+    patch_height: int,
+    patch_width: int,
+    pos_fraction: float = 0.5,
+    rng: np.random.Generator = None,
+) -> list[dict]:
+    """
+    Extract random 3D patches from a volume pair.
+
+    Half of patches are centred on a foreground voxel (pos_fraction), the
+    other half on a background voxel. This compensates for the large background
+    fraction typical in organelle segmentation data.
+
+    Returns a list of dicts with keys "image" (float32) and "label" (uint8).
+    """
+    if rng is None:
+        rng = np.random.default_rng()
+
+    D, H, W = image.shape
+    pd, ph, pw = patch_depth, patch_height, patch_width
+
+    if D < pd or H < ph or W < pw:
+        raise ValueError(
+            f"Volume {image.shape} is smaller than patch size ({pd},{ph},{pw})"
+        )
+
+    fg_coords = np.argwhere(semantic > 0)
+    bg_coords = np.argwhere(semantic == 0)
+
+    n_pos = int(n_patches * pos_fraction)
+    n_neg = n_patches - n_pos
+
+    # Clip coordinates so patch stays within bounds
+    def sample_patch_centres(coords, n):
+        if len(coords) == 0 or n == 0:
+            return []
+        chosen = coords[rng.choice(len(coords), size=n, replace=True)]
+        z = np.clip(chosen[:, 0], pd // 2, D - pd // 2)
+        y = np.clip(chosen[:, 1], ph // 2, H - ph // 2)
+        x = np.clip(chosen[:, 2], pw // 2, W - pw // 2)
+        return list(zip(z, y, x))
+
+    centres = sample_patch_centres(fg_coords, n_pos) + sample_patch_centres(bg_coords, n_neg)
+
+    patches = []
+    for z, y, x in centres:
+        z0, y0, x0 = z - pd // 2, y - ph // 2, x - pw // 2
+        img_patch = image[z0:z0 + pd, y0:y0 + ph, x0:x0 + pw].copy()
+        lbl_patch = semantic[z0:z0 + pd, y0:y0 + ph, x0:x0 + pw].copy()
+        patches.append({"image": img_patch, "label": lbl_patch})
+
+    return patches
+
+
+def prepare_dataset(
+    data_dirs: list[Path],
+    output_dir: Path,
+    n_patches_per_volume: int = 400,
+    patch_depth: int = 16,
+    patch_height: int = 128,
+    patch_width: int = 128,
+    val_fraction: float = 0.2,
+    seed: int = 42,
+):
+    """
+    Main data preparation pipeline.
+
+    For each dataset directory:
+      - Loads image.tif and labels/ → semantic label
+      - Normalises image to [0, 1]
+      - Extracts n_patches_per_volume random 3D patches
+      - Saves patches as .npy files to output_dir/{train,val}_tiles/
+
+    Returns a config dict summarising preparation parameters.
+    """
+    rng = np.random.default_rng(seed)
+
+    train_dir = output_dir / "train_tiles"
+    val_dir = output_dir / "val_tiles"
+    train_dir.mkdir(parents=True, exist_ok=True)
+    val_dir.mkdir(parents=True, exist_ok=True)
+
+    all_patches = []
+    class_names_global = None
+    manifest_rows = []
+
+    for ds_dir in data_dirs:
+        ds_dir = Path(ds_dir)
+        image_path = ds_dir / "image.tif"
+        labels_dir = ds_dir / "labels"
+
+        if not image_path.exists():
+            raise FileNotFoundError(f"image.tif not found in {ds_dir}")
+        if not labels_dir.is_dir():
+            raise FileNotFoundError(f"labels/ directory not found in {ds_dir}")
+
+        print(f"Processing {ds_dir.name} ...")
+        image = tifffile.imread(str(image_path))
+        image = normalise_volume(image)
+
+        semantic, class_names = load_semantic_label(labels_dir)
+
+        if class_names_global is None:
+            class_names_global = class_names
+        elif class_names_global != class_names:
+            raise ValueError(
+                f"Class names in {ds_dir.name} ({class_names}) differ from "
+                f"previous datasets ({class_names_global}). All datasets must "
+                f"have the same organelle labels in the same order."
+            )
+
+        counts = {name: int((semantic == i).sum()) for i, name in enumerate(class_names, 1)}
+        counts["background"] = int((semantic == 0).sum())
+        print(f"  Volume: {image.shape} | Classes: {counts}")
+
+        patches = extract_patches(
+            image, semantic, n_patches_per_volume,
+            patch_depth, patch_height, patch_width,
+            rng=rng,
+        )
+        for p in patches:
+            p["source"] = ds_dir.name
+        all_patches.extend(patches)
+
+    # Shuffle and split
+    rng.shuffle(all_patches)
+    n_val = max(1, int(len(all_patches) * val_fraction))
+    val_patches = all_patches[:n_val]
+    train_patches = all_patches[n_val:]
+
+    print(f"\nTotal patches: {len(all_patches)} | Train: {len(train_patches)} | Val: {len(val_patches)}")
+
+    for split, patches, split_dir in [
+        ("train", train_patches, train_dir),
+        ("val", val_patches, val_dir),
+    ]:
+        for i, patch in enumerate(patches):
+            fname = f"{patch['source']}_{split}_{i:04d}.npy"
+            np.save(str(split_dir / fname), {
+                "image": patch["image"],
+                "label": patch["label"],
+            })
+            manifest_rows.append({
+                "split": split,
+                "filename": fname,
+                "source": patch["source"],
+            })
+
+    # Write manifest and config
+    manifest_path = output_dir / "manifest.csv"
+    with open(manifest_path, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=["split", "filename", "source"])
+        writer.writeheader()
+        writer.writerows(manifest_rows)
+
+    config = {
+        "class_names": class_names_global,
+        "n_classes": len(class_names_global) + 1,  # +1 for background
+        "patch_depth": patch_depth,
+        "patch_height": patch_height,
+        "patch_width": patch_width,
+        "n_patches_per_volume": n_patches_per_volume,
+        "val_fraction": val_fraction,
+        "seed": seed,
+        "n_train": len(train_patches),
+        "n_val": len(val_patches),
+        "sources": [str(d) for d in data_dirs],
+    }
+    with open(output_dir / "data_config.json", "w") as f:
+        json.dump(config, f, indent=2)
+
+    print(f"Manifest: {manifest_path}")
+    print(f"Config:   {output_dir / 'data_config.json'}")
+    return config

@@ -1,0 +1,19 @@
+name: exmseg
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pytorch>=2.7
+  - torchvision
+  - pytorch-cuda=12.8
+  - monai
+  - tifffile
+  - numpy>=1.26
+  - scipy>=1.13
+  - matplotlib>=3.9
+  - optuna>=4.0
+  - pip:
+    - bioimageio-core>=0.9
+    - -e .
