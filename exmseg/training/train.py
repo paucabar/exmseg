@@ -63,7 +63,7 @@ def train(config: TrainingConfig, class_names=None):
     val_ds.populate_cache()
 
     model = model_fn(device, n_classes=config.n_classes)
-    loss_fn = build_loss_fn()
+    loss_fn = build_loss_fn(config.class_weight).to(device)
     optimizer = optim.Adam(model.parameters(), lr=config.learning_rate)
     scaler = torch.amp.GradScaler(device)
 
@@ -104,7 +104,10 @@ def train(config: TrainingConfig, class_names=None):
     for epoch in range(config.num_epochs):
         print(f"\nEpoch {epoch + 1}/{config.num_epochs}")
 
-        t_loss = train_loop(train_loader, model, optimizer, loss_fn, scaler, device)
+        t_loss = train_loop(
+            train_loader, model, optimizer, loss_fn, scaler, device,
+            max_grad_norm=config.grad_clip_max_norm,
+        )
         train_loss.append(t_loss)
 
         show = epoch in show_epochs

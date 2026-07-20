@@ -24,3 +24,5 @@ class TrainingConfig:
     use_lr_scheduler: bool = True   # ReduceLROnPlateau on val_loss (factor=0.5, patience=50)
     early_stopping_patience: int = 0        # 0 = disabled; criterion: mean foreground Dice
     early_stopping_min_delta: float = 0.001
+    grad_clip_max_norm: float = 1.0  # clip gradient norm after scaler.unscale_(); guards against AMP divergence
+    class_weight: list = None  # [background, class1, class2, ...] for DiceCELoss; None = unweighted

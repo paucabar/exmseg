@@ -25,7 +25,7 @@ def evaluate(loader, model, loss_fn, device, n_classes, show_results=False, outp
             x = batch["image"].to(device)    # (B,1,D,H,W)
             y = batch["label"].to(device)    # (B,D,H,W)
 
-            with torch.amp.autocast(device_type=device_type):
+            with torch.amp.autocast(device_type=device_type, dtype=torch.bfloat16):
                 pred = model(x)              # (B,C,D,H,W)
 
             val_losses.append(loss_fn(pred.float(), y.unsqueeze(1).long()).item())

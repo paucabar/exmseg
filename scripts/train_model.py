@@ -43,6 +43,10 @@ def main():
                         default=TrainingConfig.early_stopping_patience)
     parser.add_argument("--early_stopping_min_delta", type=float,
                         default=TrainingConfig.early_stopping_min_delta)
+    parser.add_argument("--grad_clip_max_norm", type=float,
+                        default=TrainingConfig.grad_clip_max_norm)
+    parser.add_argument("--class_weight", type=float, nargs="+", default=None,
+                        help="Per-class weight [background, class1, class2, ...] for DiceCELoss")
 
     args = parser.parse_args()
 
@@ -75,6 +79,8 @@ def main():
         use_lr_scheduler=not args.no_lr_scheduler,
         early_stopping_patience=args.early_stopping_patience,
         early_stopping_min_delta=args.early_stopping_min_delta,
+        grad_clip_max_norm=args.grad_clip_max_norm,
+        class_weight=args.class_weight,
     )
 
     train(config)
