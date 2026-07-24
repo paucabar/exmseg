@@ -116,7 +116,7 @@ def main():
             str(out_dir / "image.tif"), image,
             imagej=True,
             resolution=(1 / xy_pixel_um, 1 / xy_pixel_um),
-            metadata={"spacing": z_spacing_um, "unit": "um"},
+            metadata={"spacing": z_spacing_um, "unit": "um", "axes": "ZYX"},
         )
         tifffile.imwrite(str(labels_dir / "mito.tif"), (semantic == 1).astype(np.uint8))
         tifffile.imwrite(str(labels_dir / "nucleus.tif"), (semantic == 2).astype(np.uint8))
