@@ -29,9 +29,9 @@ def model_fn(device, n_classes=3):
     return model
 
 
-def get_datasets(train_tile_dir, val_tile_dir, train_transform, val_transform):
-    train_ds = ExmSegDataset(tile_dir=train_tile_dir, transform=train_transform, cache=True)
-    val_ds = ExmSegDataset(tile_dir=val_tile_dir, transform=val_transform, cache=True)
+def get_datasets(train_tile_dir, val_tile_dir, train_transform, val_transform, cache=True):
+    train_ds = ExmSegDataset(tile_dir=train_tile_dir, transform=train_transform, cache=cache)
+    val_ds = ExmSegDataset(tile_dir=val_tile_dir, transform=val_transform, cache=cache)
     return train_ds, val_ds
 
 

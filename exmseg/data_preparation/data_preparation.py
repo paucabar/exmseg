@@ -132,9 +132,22 @@ def prepare_dataset(
     train_dir.mkdir(parents=True, exist_ok=True)
     val_dir.mkdir(parents=True, exist_ok=True)
 
-    all_patches = []
+    # Patches are written to disk immediately, one volume at a time, rather
+    # than accumulated as pixel arrays across every volume before any of them
+    # are saved -- at large patch sizes x several volumes that accumulation
+    # alone could reach tens of GB of RAM before a single file was written
+    # (hit in practice: a 512x512x16, 4-volume run peaked past 25GB and was
+    # still growing when killed). Only lightweight metadata (filename,
+    # source) is kept in memory across volumes; the final shuffle/train-val
+    # split operates on that metadata and just renames already-written files
+    # into their final location (a filesystem move, not a reload), so the
+    # split semantics are unchanged.
+    tmp_dir = output_dir / "_tmp_patches"
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+
+    patch_meta = []
     class_names_global = None
-    manifest_rows = []
+    global_idx = 0
 
     for ds_dir in data_dirs:
         ds_dir = Path(ds_dir)
@@ -170,33 +183,36 @@ def prepare_dataset(
             patch_depth, patch_height, patch_width,
             rng=rng,
         )
-        for p in patches:
-            p["source"] = ds_dir.name
-        all_patches.extend(patches)
+        for patch in patches:
+            tmp_fname = f"{global_idx:06d}.npy"
+            np.save(str(tmp_dir / tmp_fname), {"image": patch["image"], "label": patch["label"]})
+            patch_meta.append({"tmp_filename": tmp_fname, "source": ds_dir.name})
+            global_idx += 1
+        del patches  # this volume's patch arrays are on disk now; drop them before the next volume
 
-    # Shuffle and split
-    rng.shuffle(all_patches)
-    n_val = max(1, int(len(all_patches) * val_fraction))
-    val_patches = all_patches[:n_val]
-    train_patches = all_patches[n_val:]
+    # Shuffle and split -- metadata only, no pixel arrays touched
+    rng.shuffle(patch_meta)
+    n_val = max(1, int(len(patch_meta) * val_fraction))
+    val_meta = patch_meta[:n_val]
+    train_meta = patch_meta[n_val:]
 
-    print(f"\nTotal patches: {len(all_patches)} | Train: {len(train_patches)} | Val: {len(val_patches)}")
+    print(f"\nTotal patches: {len(patch_meta)} | Train: {len(train_meta)} | Val: {len(val_meta)}")
 
-    for split, patches, split_dir in [
-        ("train", train_patches, train_dir),
-        ("val", val_patches, val_dir),
+    manifest_rows = []
+    for split, meta_list, split_dir in [
+        ("train", train_meta, train_dir),
+        ("val", val_meta, val_dir),
     ]:
-        for i, patch in enumerate(patches):
-            fname = f"{patch['source']}_{split}_{i:04d}.npy"
-            np.save(str(split_dir / fname), {
-                "image": patch["image"],
-                "label": patch["label"],
-            })
+        for i, meta in enumerate(meta_list):
+            fname = f"{meta['source']}_{split}_{i:04d}.npy"
+            (tmp_dir / meta["tmp_filename"]).rename(split_dir / fname)
             manifest_rows.append({
                 "split": split,
                 "filename": fname,
-                "source": patch["source"],
+                "source": meta["source"],
             })
+
+    tmp_dir.rmdir()  # empty now -- every file has been moved into train_tiles/ or val_tiles/
 
     # Write manifest and config
     manifest_path = output_dir / "manifest.csv"
@@ -214,8 +230,8 @@ def prepare_dataset(
         "n_patches_per_volume": n_patches_per_volume,
         "val_fraction": val_fraction,
         "seed": seed,
-        "n_train": len(train_patches),
-        "n_val": len(val_patches),
+        "n_train": len(train_meta),
+        "n_val": len(val_meta),
         "sources": [str(d) for d in data_dirs],
     }
     with open(output_dir / "data_config.json", "w") as f:

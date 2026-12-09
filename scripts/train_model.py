@@ -47,6 +47,11 @@ def main():
                         default=TrainingConfig.grad_clip_max_norm)
     parser.add_argument("--class_weight", type=float, nargs="+", default=None,
                         help="Per-class weight [background, class1, class2, ...] for DiceCELoss")
+    parser.add_argument("--no_cache", action="store_true",
+                        help="Disable eager in-RAM patch caching -- re-reads each patch from disk every "
+                             "epoch instead. Use when n_patches * patch_size doesn't fit in system RAM "
+                             "(cache=True copies the whole cache into each DataLoader worker process, so "
+                             "this also removes that multiplication if num_workers > 0).")
 
     args = parser.parse_args()
 
@@ -81,6 +86,7 @@ def main():
         early_stopping_min_delta=args.early_stopping_min_delta,
         grad_clip_max_norm=args.grad_clip_max_norm,
         class_weight=args.class_weight,
+        cache_dataset=not args.no_cache,
     )
 
     train(config)

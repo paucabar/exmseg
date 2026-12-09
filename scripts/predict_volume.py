@@ -23,6 +23,7 @@ import numpy as np
 import tifffile
 import torch
 from monai.inferers import sliding_window_inference
+from scipy.ndimage import gaussian_filter, zoom
 
 from exmseg.utils import model_fn
 
@@ -51,6 +52,31 @@ def normalise_volume(image: np.ndarray) -> np.ndarray:
     return np.clip((image.astype(np.float32) - lo) / (hi - lo), 0.0, 1.0).astype(np.float32)
 
 
+def downsample_volume_xy(volume: np.ndarray, factor: float) -> np.ndarray:
+    """Anti-aliased downsample in XY only (Z untouched) -- same recipe used
+    throughout this project (matches skimage rescale(..., anti_aliasing=True)'s
+    sigma formula, and exmseg2d's predict_2d_volume.py downsample_2d)."""
+    if factor == 1.0:
+        return volume
+    sigma = max(0.0, (factor - 1) / 2)
+    smoothed = gaussian_filter(volume.astype(np.float32), sigma=(0, sigma, sigma))
+    return zoom(smoothed, (1, 1 / factor, 1 / factor), order=1)
+
+
+def upsample_probs_xy(probs: np.ndarray, native_h: int, native_w: int) -> np.ndarray:
+    """Upsample per-class PROBABILITIES (not argmaxed labels) back to native XY
+    resolution before thresholding -- smoother boundaries than upsampling
+    discrete labels, same principle already applied in exmseg2d's 2D pipeline.
+    `probs` is (C, D, H, W)."""
+    _, d, h, w = probs.shape
+    if h == native_h and w == native_w:
+        return probs
+    return np.stack([
+        zoom(probs[c], (1, native_h / h, native_w / w), order=1)
+        for c in range(probs.shape[0])
+    ])
+
+
 def load_channel0(path: Path) -> np.ndarray:
     """Load a raw volume, taking channel 0 (NHS) if multi-channel — matches
     prepare_exmseg_data.py's convention."""
@@ -75,6 +101,10 @@ def main():
                         help="Sliding-window size — should match the training patch size")
     parser.add_argument("--overlap", type=float, default=0.25)
     parser.add_argument("--sw_batch_size", type=int, default=1)
+    parser.add_argument("--xy_downsample", type=float, default=1.0,
+                         help="Must match the downsample factor used for this organelle's training data. "
+                              "Downsamples the input volume in XY before inference, upsamples PROBABILITIES "
+                              "back to native XY resolution before the final argmax.")
     args = parser.parse_args()
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -93,7 +123,12 @@ def main():
     image = load_channel0(args.input_image)
     print(f"Volume shape: {image.shape}, scale: xy={xy_pixel_um:.5f} µm/px, z={z_spacing_um:.5f} µm/slice")
 
-    image_norm = normalise_volume(image)
+    native_h, native_w = image.shape[1], image.shape[2]
+    working_image = downsample_volume_xy(image, args.xy_downsample)
+    if args.xy_downsample != 1.0:
+        print(f"Downsampled to working resolution {working_image.shape} (xy_downsample={args.xy_downsample})")
+
+    image_norm = normalise_volume(working_image)
     x = torch.from_numpy(image_norm).unsqueeze(0).unsqueeze(0).to(device)  # (1,1,D,H,W)
 
     print(f"Running sliding-window inference (patch={tuple(args.patch_size)}, overlap={args.overlap})...")
@@ -102,7 +137,10 @@ def main():
             x, roi_size=tuple(args.patch_size), sw_batch_size=args.sw_batch_size,
             predictor=model, overlap=args.overlap, mode="gaussian",
         )
-        prediction = logits.float().argmax(dim=1).squeeze(0).cpu().numpy().astype(np.uint8)  # (D,H,W)
+        probs = torch.softmax(logits.float(), dim=1).squeeze(0).cpu().numpy()  # (C,D,H,W)
+
+    probs = upsample_probs_xy(probs, native_h, native_w)
+    prediction = probs.argmax(axis=0).astype(np.uint8)  # (D,H,W), native resolution
 
     counts = {int(v): int((prediction == v).sum()) for v in np.unique(prediction)}
     print(f"Prediction shape: {prediction.shape}, voxel counts per class: {counts}")

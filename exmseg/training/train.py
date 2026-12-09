@@ -58,9 +58,12 @@ def train(config: TrainingConfig, class_names=None):
 
     train_tf = get_train_transforms()
     val_tf = get_val_transforms()
-    train_ds, val_ds = get_datasets(config.train_dir, config.val_dir, train_tf, val_tf)
-    train_ds.populate_cache()
-    val_ds.populate_cache()
+    train_ds, val_ds = get_datasets(
+        config.train_dir, config.val_dir, train_tf, val_tf, cache=config.cache_dataset
+    )
+    if config.cache_dataset:
+        train_ds.populate_cache()
+        val_ds.populate_cache()
 
     model = model_fn(device, n_classes=config.n_classes)
     loss_fn = build_loss_fn(config.class_weight).to(device)

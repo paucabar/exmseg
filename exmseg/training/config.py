@@ -26,3 +26,5 @@ class TrainingConfig:
     early_stopping_min_delta: float = 0.001
     grad_clip_max_norm: float = 1.0  # clip gradient norm after scaler.unscale_(); guards against AMP divergence
     class_weight: list = None  # [background, class1, class2, ...] for DiceCELoss; None = unweighted
+    cache_dataset: bool = True  # eager-load every patch into RAM (fast, but O(n_patches * patch_size) RAM --
+    # disable for large patch counts/sizes that don't fit, at the cost of re-reading each patch from disk every epoch
