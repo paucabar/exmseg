@@ -1,0 +1,43 @@
+# --- Data, tiles, runs and model weights (never committed) ---
+/data/
+/images/
+/prepared_data*/
+/runs/
+/long_runs/
+*.pth
+*.pt
+*.pth.tar
+*.npy
+*.zip
+
+# Local (machine-specific) configuration: copy a file from configs/ to
+# configs/<name>.local.yaml and edit paths there
+configs/*.local.yaml
+
+# Training outputs written next to a run (plots); training_config.json is
+# ignored in local excludes of some clones, so re-include the frozen copies
+*.pdf
+*.log
+!reference/**/training_config.json
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.eggs/
+.pytest_cache/
+
+# --- Jupyter ---
+.ipynb_checkpoints/
+
+# --- IDE / OS ---
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# --- Secrets ---
+.env
+secrets.toml

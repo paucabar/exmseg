@@ -1,0 +1,25 @@
+{
+  "learning_rate": 0.001,
+  "batch_size": 2,
+  "num_epochs": 300,
+  "num_workers": 4,
+  "n_classes": 3,
+  "pin_memory": true,
+  "device": "cuda",
+  "train_dir": "prepared_data_mito_3d_border_8vol/train_tiles",
+  "val_dir": "prepared_data_mito_3d_border_8vol/val_tiles",
+  "load_checkpoint": false,
+  "model_name": "exmseg",
+  "output_dir": "runs/mito_3d_border_8vol",
+  "seed": 42,
+  "use_lr_scheduler": true,
+  "early_stopping_patience": 75,
+  "early_stopping_min_delta": 0.001,
+  "grad_clip_max_norm": 1.0,
+  "class_weight": [
+    0.1,
+    0.6,
+    0.3
+  ],
+  "cache_dataset": false
+}
