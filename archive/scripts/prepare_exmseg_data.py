@@ -15,9 +15,9 @@ Produces, per volume:
 
 Usage:
     python scripts/prepare_exmseg_data.py \\
-        --labels_dir D:\\gitrepos\\mito-exm-render\\data_tom20\\qppjct_nhs_tom20_annotations\\export_semantic\\labels \\
-        --raw_dir D:\\gitrepos\\mito-exm-render\\data_tom20\\raw-tif \\
-        --output_dir D:\\gitrepos\\exmseg\\data\\exmseg_data
+        --labels_dir path/to/labels \\
+        --raw_dir path/to/raw-tif \\
+        --output_dir path/to/exmseg_data
 """
 import argparse
 import re

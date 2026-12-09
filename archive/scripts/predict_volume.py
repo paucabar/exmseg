@@ -12,8 +12,8 @@ at the training patch size with overlap-blending, avoiding that.
 Usage:
     python scripts/predict_volume.py \\
         --weights runs/exm_run5_512px_weighted_bf16/best_weights_model.pth \\
-        --input_image D:\\path\\to\\raw_unseen_volume.tif \\
-        --output D:\\path\\to\\prediction.tif \\
+        --input_image path/to/raw_unseen_volume.tif \\
+        --output path/to/prediction.tif \\
         --patch_size 16 512 512
 """
 import argparse

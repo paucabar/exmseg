@@ -40,11 +40,11 @@ rather than trusting scale metadata on the QuPath export itself.
 
 Usage:
     python scripts/prepare_organelle_zstack_data.py \\
-        --labels_dir D:\\...\\export_semantic_nucleus_2d_ds3\\nucleus\\labels \\
-        --images_dir D:\\...\\export_semantic_nucleus_2d_ds3\\nucleus\\images \\
-        --raw_dir D:\\gitrepos\\mito-exm-render\\data_tom20\\raw-tif \\
+        --labels_dir path/to/labels \\
+        --images_dir path/to/images \\
+        --raw_dir path/to/raw-tif \\
         --downsample 3.0 \\
-        --output_dir D:\\gitrepos\\exmseg\\data\\nucleus_3d_ds3
+        --output_dir path/to/nucleus_3d_ds3
 """
 import argparse
 import re
