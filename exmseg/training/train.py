@@ -28,6 +28,15 @@ from exmseg.transforms.transforms import get_train_transforms, get_val_transform
 
 
 def train(config: TrainingConfig, class_names=None):
+    """Train a model from prepared tiles and write all outputs to ``config.output_dir``.
+
+    Outputs: training_config.json, training_log.csv (one row per epoch),
+    best_weights_model.pth (best mean foreground validation Dice),
+    last_epoch_model.pth, model_checkpoint.pth.tar (for resuming) and PDF plots.
+
+    Note: training is not bit-reproducible even with a seed (MONAI random
+    transforms, DataLoader workers and non-deterministic cuDNN kernels).
+    """
     os.makedirs(config.output_dir, exist_ok=True)
 
     if config.seed is not None:
@@ -65,14 +74,22 @@ def train(config: TrainingConfig, class_names=None):
         train_ds.populate_cache()
         val_ds.populate_cache()
 
-    model = model_fn(device, n_classes=config.n_classes)
-    loss_fn = build_loss_fn(config.class_weight).to(device)
+    model_kwargs = config.model_kwargs()
+    model = model_fn(device, n_classes=config.n_classes, **model_kwargs)
+    loss_fn = build_loss_fn(
+        config.class_weight, lambda_dice=config.lambda_dice, lambda_ce=config.lambda_ce
+    ).to(device)
     optimizer = optim.Adam(model.parameters(), lr=config.learning_rate)
     scaler = torch.amp.GradScaler(device)
 
     scheduler = None
     if config.use_lr_scheduler:
-        scheduler = ReduceLROnPlateau(optimizer, factor=0.5, patience=50, min_lr=1e-6)
+        scheduler = ReduceLROnPlateau(
+            optimizer,
+            factor=config.lr_scheduler_factor,
+            patience=config.lr_scheduler_patience,
+            min_lr=config.lr_scheduler_min_lr,
+        )
 
     train_loss, val_loss = [], []
     dice_history, mean_dice_history = [], []
@@ -135,7 +152,8 @@ def train(config: TrainingConfig, class_names=None):
         if mean_dice > best_score:
             best_score = mean_dice
             torch.save(
-                {"state_dict": model.state_dict(), "n_classes": config.n_classes},
+                {"state_dict": model.state_dict(), "n_classes": config.n_classes,
+                 "model_kwargs": model_kwargs},
                 best_weights_path,
             )
 
@@ -184,7 +202,8 @@ def train(config: TrainingConfig, class_names=None):
         )
 
     torch.save(
-        {"state_dict": model.state_dict(), "n_classes": config.n_classes},
+        {"state_dict": model.state_dict(), "n_classes": config.n_classes,
+         "model_kwargs": model_kwargs},
         last_weights_path,
     )
     loss_plot_fn(train_loss, val_loss, output_dir=config.output_dir)

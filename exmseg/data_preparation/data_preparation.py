@@ -8,7 +8,14 @@ import tifffile
 
 
 def normalise_volume(image: np.ndarray) -> np.ndarray:
-    """Clip to 1st–99th percentile and scale to [0, 1]."""
+    """Clip to the 1st-99th percentile of the whole volume and scale to [0, 1].
+
+    Note on dtype: ``np.percentile`` returns float64 scalars, so with NumPy >= 2
+    the result is float64 (the published training tiles are float64); with
+    NumPy 1.x it would be float32. Values are cast to float32 before entering
+    the model (dataset and inference), so this does not change predictions.
+    Inference uses this same function (``exmseg.inference``).
+    """
     lo, hi = np.percentile(image, 1), np.percentile(image, 99)
     if hi == lo:
         return np.zeros_like(image, dtype=np.float32)
@@ -113,9 +120,17 @@ def prepare_dataset(
     patch_width: int = 128,
     val_fraction: float = 0.2,
     seed: int = 42,
+    pos_fraction: float = 0.5,
 ):
     """
     Main data preparation pipeline.
+
+    A single random generator (``seed``) is shared across all volumes, in the
+    order given, and also drives the final shuffle. The train/val split is
+    made at TILE level over the pooled tiles of all volumes, so validation
+    tiles come from the same volumes as (and can overlap spatially with)
+    training tiles: validation Dice is therefore optimistic, not a held-out
+    estimate. Adding, removing or reordering a volume changes every tile.
 
     For each dataset directory:
       - Loads image.tif and labels/ → semantic label
@@ -181,6 +196,7 @@ def prepare_dataset(
         patches = extract_patches(
             image, semantic, n_patches_per_volume,
             patch_depth, patch_height, patch_width,
+            pos_fraction=pos_fraction,
             rng=rng,
         )
         for patch in patches:
@@ -230,6 +246,7 @@ def prepare_dataset(
         "n_patches_per_volume": n_patches_per_volume,
         "val_fraction": val_fraction,
         "seed": seed,
+        "pos_fraction": pos_fraction,
         "n_train": len(train_meta),
         "n_val": len(val_meta),
         "sources": [str(d) for d in data_dirs],

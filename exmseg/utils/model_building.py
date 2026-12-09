@@ -9,21 +9,39 @@ from torch.utils.data import DataLoader
 from exmseg.dataset.exmseg_dataset import ExmSegDataset
 
 
-def model_fn(device, n_classes=3):
+# Architecture of the published model. Training stores the values actually used
+# in each checkpoint ("model_kwargs") so that inference rebuilds the same network.
+DEFAULT_CHANNELS = (16, 32, 64, 128)
+DEFAULT_STRIDES = ((1, 2, 2), (1, 2, 2), (2, 2, 2))
+DEFAULT_NUM_RES_UNITS = 2
+DEFAULT_DROPOUT = 0.1
+
+
+def model_fn(
+    device,
+    n_classes=3,
+    channels=DEFAULT_CHANNELS,
+    strides=DEFAULT_STRIDES,
+    num_res_units=DEFAULT_NUM_RES_UNITS,
+    dropout=DEFAULT_DROPOUT,
+):
     """
-    Anisotropic 3D UNet: first two strides are XY-only (1,2,2) to respect the
-    ~5x Z/XY voxel size ratio; third stride downsamples all dimensions (2,2,2).
-    Instance norm is used throughout — batch sizes in 3D training are too small
-    for batch norm statistics to be meaningful.
+    Anisotropic 3D UNet (MONAI), one input channel, ``n_classes`` output logits.
+
+    With the default strides the first two downsampling steps are XY-only
+    (1,2,2), respecting the ~4-6x coarser Z sampling of the data; the third
+    downsamples all dimensions (2,2,2). Inputs therefore need Z divisible by 2
+    and Y/X divisible by 8. Instance norm is used throughout: 3D batch sizes are
+    too small for meaningful batch-norm statistics.
     """
     model = UNet(
         spatial_dims=3,
         in_channels=1,
         out_channels=n_classes,
-        channels=(16, 32, 64, 128),
-        strides=((1, 2, 2), (1, 2, 2), (2, 2, 2)),
-        num_res_units=2,
-        dropout=0.1,
+        channels=tuple(channels),
+        strides=tuple(tuple(s) for s in strides),
+        num_res_units=num_res_units,
+        dropout=dropout,
         norm=Norm.INSTANCE,
     ).to(device)
     return model

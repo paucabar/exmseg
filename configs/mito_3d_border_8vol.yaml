@@ -1,0 +1,91 @@
+# exmseg configuration of the published mitochondria model (training run "mito_3d_border_8vol").
+#
+# Every parameter of data preparation, training and inference used for that model
+# is listed here. Values marked "fixed" are not read from this file; they are
+# documented so the full recipe is visible in one place.
+#
+# Sources of the values: runs/mito_3d_border_8vol/training_config.json and
+# prepared_data_mito_3d_border_8vol/data_config.json written by the training run,
+# and the code at the snapshot commit (bb0c5ed) for the fixed parts.
+#
+# IMPORTANT - training data: the published model was trained on 8 annotated
+# volumes. 3 of them come from a culture condition that is not part of the paper
+# and are withheld from the public data release. The `samples` list below holds
+# the 5 released volumes only, so re-running `prepare` + `train` with this file
+# reproduces the recipe, NOT the exact tiles or weights of the published model
+# (the tile sampler shares one random generator across all volumes in order).
+
+name: mito_3d_border_8vol
+
+# --- exmseg convert: QuPath per-slice export -> per-sample folders --------------
+convert:
+  downsample: 1.0        # mitochondria were exported and trained at native resolution
+  border_value: 2        # label value of the 2-px boundary class in the QuPath export
+
+# --- exmseg prepare: per-sample folders -> random 3D training tiles -------------
+prepare:
+  data_root: data/mito_3d_border        # folder holding one sub-folder per sample (override: --data_root)
+  samples:                              # processed in this order (order affects the random tiles)
+    - 2_nsc2_1_trial_nhsesterstarred_dapi_airyscan_processing
+    - nbmp_nhsesterstarred_cx43_488_1_airyscan_processing
+    - nbmp_tom20_2_airyscan_processing
+    - nbmp_tom20_3_airyscan_processing
+    - nmat_nhs_tom20_airyscanprocessing
+  output_dir: prepared_data_mito_3d_border
+  n_patches_per_volume: 400
+  patch_size: [16, 512, 512]            # Z, Y, X voxels
+  pos_fraction: 0.5                     # fraction of tiles centred on a foreground voxel (rest on background)
+  val_fraction: 0.2                     # tile-level split of the pooled tiles (see README, Limitations)
+  seed: 42
+  # fixed: normalisation = clip to 1st-99th percentile of each whole volume, scale to [0, 1]
+  # fixed: class index = alphabetical order of label file names (01_interior -> 1, 02_border -> 2)
+
+# --- exmseg train ---------------------------------------------------------------
+train:
+  prepared_dir: prepared_data_mito_3d_border   # output_dir of `prepare` (train_tiles/, val_tiles/)
+  output_dir: runs/mito_3d_border
+  learning_rate: 0.001                  # Adam (fixed optimizer)
+  batch_size: 2
+  num_epochs: 300
+  num_workers: 4
+  pin_memory: true
+  seed: 42                              # seeds torch/numpy/random; training is still not bit-reproducible
+  cache_dataset: false                  # true = keep all tiles in RAM (~50 MB per 512 px tile after casting)
+  class_weight: [0.1, 0.6, 0.3]         # [background, interior, border] for both Dice and CE terms
+  grad_clip_max_norm: 1.0
+  early_stopping_patience: 75           # epochs without mean-Dice gain >= min_delta (0 = off)
+  early_stopping_min_delta: 0.001
+  use_lr_scheduler: true
+  lr_scheduler:                         # ReduceLROnPlateau on validation loss
+    factor: 0.5
+    patience: 50
+    min_lr: 1.0e-6
+  loss:                                 # MONAI DiceCELoss
+    lambda_dice: 0.5
+    lambda_ce: 0.5
+    # fixed: include_background=False (Dice term), softmax=True, to_onehot_y=True
+  # fixed: bfloat16 autocast + GradScaler; batches with a non-finite loss are skipped
+  # fixed: best checkpoint = highest mean foreground validation Dice (published: epoch 289)
+  # fixed augmentation (exmseg/transforms/transforms.py), applied to tiles on the fly:
+  #   random flips along Z, Y, X (p=0.5 each); random 90-degree rotation in XY (p=0.5);
+  #   Gaussian noise std 0.05 (p=0.3); Gaussian smoothing sigma XY 0.5-1.5, Z 0-0.5 (p=0.2);
+  #   contrast (gamma 0.7-1.5, p=0.3)
+
+# --- model architecture (MONAI UNet, 3D, 1 input channel) ------------------------
+model:
+  n_classes: 3                          # 0 background, 1 mitochondrion interior, 2 mitochondrion border
+  channels: [16, 32, 64, 128]
+  strides: [[1, 2, 2], [1, 2, 2], [2, 2, 2]]   # Z, Y, X; inputs need Z % 2 == 0 and Y, X % 8 == 0
+  num_res_units: 2
+  dropout: 0.1
+  # fixed: instance normalisation
+
+# --- exmseg predict -------------------------------------------------------------
+predict:
+  channel: 0                            # channel used if the input TIFF is ZCYX (NHS ester)
+  patch_size: [16, 512, 512]            # sliding-window size = training tile size
+  overlap: 0.25
+  sw_batch_size: 1
+  xy_downsample: 1.0
+  # fixed: whole-volume 1st-99th percentile normalisation, Gaussian blending of
+  #        overlapping windows, bfloat16 autocast, softmax -> argmax -> uint8 labels
