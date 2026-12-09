@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: >-
+  If you use this software, please cite it using the metadata below and the
+  associated publication (reference to be added on publication).
+type: software
+title: "exmseg: 3D semantic segmentation of organelles in expansion microscopy"
+abstract: >-
+  Anisotropic 3D U-Net (MONAI/PyTorch) for semantic segmentation of
+  mitochondria (interior and boundary classes) in NHS-ester-stained expansion
+  microscopy volumes, with data preparation from QuPath annotations, training
+  and sliding-window inference.
+authors:
+  - family-names: Carrillo-Barberà
+    given-names: Pau
+version: 0.1.0
+license: Apache-2.0
+repository-code: "https://github.com/paucabar/exmseg"
+keywords:
+  - expansion microscopy
+  - mitochondria
+  - segmentation
+  - deep learning
+  - 3D U-Net

@@ -1,19 +1,36 @@
+# Conda environment for exmseg.
+#
+# Derived from the conda environment in which the published model
+# (mito_3d_border_8vol) was trained and run, exported read-only with
+# `conda env export --no-builds` on 2026-12-09 and trimmed to the packages
+# exmseg imports (plus pytest). Versions are those of that environment.
+# This trimmed file has not been tested by creating a fresh environment.
+#
+# PyTorch is installed from the CUDA 12.8 wheel index (needed for RTX 50xx /
+# Blackwell GPUs). For CPU-only or other CUDA versions, change the index URL
+# (see https://pytorch.org/get-started/locally/).
+#
+#   conda env create -f environment.yml
+#   conda activate exmseg
 name: exmseg
 channels:
-  - pytorch
-  - nvidia
   - conda-forge
 dependencies:
   - python=3.11
-  - pytorch>=2.7
-  - torchvision
-  - pytorch-cuda=12.8
-  - monai
-  - tifffile
-  - numpy>=1.26
-  - scipy>=1.13
-  - matplotlib>=3.9
-  - optuna>=4.0
+  - pip
   - pip:
-    - bioimageio-core>=0.9
-    - -e .
+      - --extra-index-url https://download.pytorch.org/whl/cu128
+      - torch==2.7.1
+      - monai==1.5.1
+      - numpy==2.3.5
+      - scipy==1.17.1
+      - tifffile==2026.3.3
+      - imagecodecs==2026.3.6
+      - matplotlib==3.10.8
+      - tqdm==4.67.3
+      - pyyaml==6.0.3
+      - pytest==9.0.3
+      # optional: BioImage.IO export (exmseg export-bioimageio)
+      - bioimageio.core==0.9.6
+      - bioimageio.spec==0.5.7.4
+      - -e .

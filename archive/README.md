@@ -17,4 +17,4 @@ The exact code state that trained the published model is commit `bb0c5ed`
 ("Snapshot of working tree used to train mito_3d_border_8vol") on the
 `release-prep` branch. `exmseg predict` produces labels identical to
 `scripts/predict_volume.py` at that commit (checked with deterministic cuDNN
-settings on two volumes; see the release notes / report).
+settings on two volumes; `tests/test_regression.py` repeats this check).
