@@ -106,12 +106,13 @@ def convert_qupath_export(
         write_imagej_volume(out_dir / "image.tif", image, xy_pixel_um, z_spacing_um)
 
         interior = (semantic == 1).astype(np.uint8)
-        tifffile.imwrite(str(sample_labels_dir / "01_interior.tif"), interior)
+        # photometric set explicitly: tifffile would store a 3- or 4-slice volume as RGB(A)
+        tifffile.imwrite(str(sample_labels_dir / "01_interior.tif"), interior, photometric="minisblack")
         counts_msg = f"interior={int(interior.sum())}"
 
         if border_value is not None:
             border = (semantic == border_value).astype(np.uint8)
-            tifffile.imwrite(str(sample_labels_dir / "02_border.tif"), border)
+            tifffile.imwrite(str(sample_labels_dir / "02_border.tif"), border, photometric="minisblack")
             counts_msg += f" border={int(border.sum())}"
 
         print(f"  '{sample_name}' -> {out_dir}  shape={image.shape}  "

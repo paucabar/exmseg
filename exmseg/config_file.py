@@ -23,13 +23,14 @@ def training_config_from(cfg: dict, **overrides) -> TrainingConfig:
     """
     t = dict(cfg.get("train", {}))
     m = cfg.get("model", {})
-    prepared_dir = Path(overrides.pop("prepared_dir", None) or t.pop("prepared_dir", "prepared_data"))
+    file_prepared_dir = t.pop("prepared_dir", "prepared_data")
+    prepared_dir = Path(overrides.pop("prepared_dir", None) or file_prepared_dir)
     sched = t.pop("lr_scheduler", {}) or {}
     loss = t.pop("loss", {}) or {}
 
     kwargs = dict(t)
-    kwargs["train_dir"] = str(prepared_dir / "train_tiles")
-    kwargs["val_dir"] = str(prepared_dir / "val_tiles")
+    kwargs["train_dir"] = (prepared_dir / "train_tiles").as_posix()
+    kwargs["val_dir"] = (prepared_dir / "val_tiles").as_posix()
     for key, name in (("factor", "lr_scheduler_factor"), ("patience", "lr_scheduler_patience"),
                       ("min_lr", "lr_scheduler_min_lr")):
         if key in sched:
