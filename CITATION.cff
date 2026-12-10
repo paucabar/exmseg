@@ -1,23 +1,39 @@
 cff-version: 1.2.0
 message: >-
-  If you use this software, please cite it using the metadata below and the
-  associated publication (reference to be added on publication).
+  If you use this software or its models, please cite it using the metadata
+  below and the associated publication (reference to be added on publication).
 type: software
 title: "exmseg: 3D semantic segmentation of organelles in expansion microscopy"
 abstract: >-
   Anisotropic 3D U-Net (MONAI/PyTorch) for semantic segmentation of
-  mitochondria (interior and boundary classes) in NHS-ester-stained expansion
-  microscopy volumes, with data preparation from QuPath annotations, training
-  and sliding-window inference.
+  NHS-ester-stained expansion microscopy volumes, with data preparation from
+  QuPath annotations, training and sliding-window inference. Includes the
+  configurations and training records of two models used as pre-segmentation
+  for manual annotation: a mitochondria model (interior and boundary classes,
+  native resolution) and a nucleus model (run at 3x XY downsampling).
 authors:
   - family-names: Carrillo-Barberà
     given-names: Pau
-version: 0.1.0
-license: Apache-2.0
+    orcid: "https://orcid.org/0000-0002-6214-6238"
 repository-code: "https://github.com/paucabar/exmseg"
+license: Apache-2.0
+version: 1.0.0
 keywords:
   - expansion microscopy
   - mitochondria
+  - nucleus
   - segmentation
   - deep learning
   - 3D U-Net
+# To be added on publication (no DOI exists yet):
+# doi: "10.5281/zenodo.XXXXXXX"            # software DOI of this release
+# preferred-citation:
+#   type: article
+#   title: "<paper title>"
+#   authors:
+#     - family-names: Carrillo-Barberà
+#       given-names: Pau
+#       orcid: "https://orcid.org/0000-0002-6214-6238"
+#   journal: "<journal>"
+#   year: <year>
+#   doi: "<paper DOI>"

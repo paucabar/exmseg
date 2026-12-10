@@ -4,13 +4,19 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "exmseg"
-version = "0.1.0"
+version = "1.0.0"
 description = "Anisotropic 3D U-Net semantic segmentation of organelles in expansion microscopy volumes"
 readme = "README.md"
 license = { text = "Apache-2.0" }
+keywords = ["expansion microscopy", "segmentation", "mitochondria", "nucleus", "3D U-Net", "MONAI"]
 authors = [{ name = "Pau Carrillo-Barberà" }]
 requires-python = ">=3.11"
-# Lower bounds are conservative; the published model was trained and run with
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: Apache Software License",
+    "Topic :: Scientific/Engineering :: Image Processing",
+]
+# Lower bounds are conservative; the published models were trained and run with
 # torch 2.7.1, monai 1.5.1, numpy 2.3.5 (see environment.yml).
 dependencies = [
     "torch>=2.7",
@@ -31,7 +37,10 @@ test = ["pytest>=8"]
 exmseg = "exmseg.cli:main"
 
 [project.urls]
+Homepage = "https://github.com/paucabar/exmseg"
 Repository = "https://github.com/paucabar/exmseg"
+Issues = "https://github.com/paucabar/exmseg/issues"
+"Companion analysis" = "https://github.com/paucabar/exm-mito-analysis"
 
 [tool.setuptools.packages.find]
 where = ["."]
