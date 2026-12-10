@@ -59,7 +59,7 @@ All commands below are run from the repository root as `python -m exmseg ...`
 ## Quick start: segment a volume with the published models
 
 1. Download `best_weights_model.pth` of the mitochondria and/or nucleus model
-   from the Zenodo record of the paper (DOI: *to be added*; see
+   from the Zenodo record https://doi.org/10.5281/zenodo.25073456 (see
    [Model distribution](#model-distribution-zenodo)).
 2. Export the NHS-ester channel of your image as a TIFF (see [Input](#input)).
 3. Run:
@@ -329,28 +329,18 @@ python -m exmseg export-bioimageio --weights best_weights_model.pth \
 
 ## Model distribution (Zenodo)
 
-Planned (nothing uploaded yet): one Zenodo record with both models, each in its
-own folder with a model card:
+Both models are archived in one Zenodo record, https://doi.org/10.5281/zenodo.25073456
+(CC-BY-4.0): a model card (`README.md`) and `exmseg_weights_v1.0.0.zip` with, per model
+(`mito_3d_border_8vol/`, `nucleus_3d_ds3_8vol/`), the selected checkpoint
+(`best_weights_model.pth`), the configuration (`config.yaml`, = `configs/<model>.yaml`),
+the unchanged training records (`records/training_config.json`, `training_log.csv`,
+`data_config.json`, `manifest.csv`) and loss/Dice plots, plus the training environment,
+a per-volume training-data manifest and SHA-256 checksums.
 
-```
-exmseg_mito_3d_border_8vol/          exmseg_nucleus_3d_ds3_8vol/
-  README.md (model card)               README.md (model card)
-  best_weights_model.pth               best_weights_model.pth
-  config/<model>.yaml                  config/<model>.yaml
-  records/training_config.json         records/training_config.json
-  records/training_log.csv             records/training_log.csv
-  records/data_config.json             records/data_config.json
-  records/manifest.csv                 records/manifest.csv
-  checksums.sha256                     checksums.sha256
-```
-
-The model card states what the model is, how it was used (pre-segmentation for
-manual curation), inputs (native-resolution NHS-ester volume; for the nucleus
-model `--xy_downsample 3 --patch_size 16 256 256`), outputs, the limitations
-above, the withheld training volumes, and the exmseg version/commit used.
-`data_config.json` and `manifest.csv` name the 3 withheld volumes; whether they
-are deposited as is or with names redacted is still to be decided. Model
-weights are licensed CC-BY-4.0; the code is Apache-2.0.
+The model card states what each model is, how it was used (pre-segmentation for manual
+curation), inputs (native-resolution NHS-ester volume; for the nucleus model
+`--xy_downsample 3 --patch_size 16 256 256`), outputs, limitations and the exmseg
+version used (v1.0.0). Model weights are licensed CC-BY-4.0; the code is Apache-2.0.
 
 ## Repository layout
 
@@ -384,7 +374,8 @@ only when the environment variables described in the file are set.
 
 See `CITATION.cff`. Software: release v1.0.0 is archived on Zenodo,
 https://doi.org/10.5281/zenodo.25073056 (all versions: https://doi.org/10.5281/zenodo.25073055).
-The paper reference and the Zenodo DOI of the model weights will be added later.
+Model weights: https://doi.org/10.5281/zenodo.25073456. The paper reference will be added on
+publication.
 
 ## License
 
