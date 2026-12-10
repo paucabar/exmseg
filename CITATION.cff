@@ -25,8 +25,12 @@ keywords:
   - segmentation
   - deep learning
   - 3D U-Net
-# To be added on publication (no DOI exists yet):
-# doi: "10.5281/zenodo.XXXXXXX"            # software DOI of this release
+doi: "10.5281/zenodo.25073055"                 # concept DOI (all versions)
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25073056"
+    description: "Zenodo archive of release v1.0.0"
+# To be added on publication:
 # preferred-citation:
 #   type: article
 #   title: "<paper title>"

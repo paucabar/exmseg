@@ -1,5 +1,7 @@
 # exmseg
 
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.25073055.svg)](https://doi.org/10.5281/zenodo.25073055)
+
 3D semantic segmentation of mitochondria and nuclei in expansion microscopy
 (ExM) volumes stained with an NHS ester, using an anisotropic 3D U-Net
 (MONAI / PyTorch).
@@ -380,8 +382,9 @@ only when the environment variables described in the file are set.
 
 ## Citation
 
-See `CITATION.cff`. The paper reference and the Zenodo DOI of the models will
-be added on publication.
+See `CITATION.cff`. Software: release v1.0.0 is archived on Zenodo,
+https://doi.org/10.5281/zenodo.25073056 (all versions: https://doi.org/10.5281/zenodo.25073055).
+The paper reference and the Zenodo DOI of the model weights will be added later.
 
 ## License
 
