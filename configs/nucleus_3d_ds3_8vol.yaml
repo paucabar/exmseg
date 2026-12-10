@@ -1,0 +1,107 @@
+# exmseg configuration of the nucleus model (training run "nucleus_3d_ds3_8vol").
+#
+# This model was used to pre-segment nuclei, which were then corrected by hand
+# (it is an annotation aid, like the mitochondria model). Every parameter of data
+# preparation, training and inference used for it is listed here. Values marked
+# "fixed" are not read from this file; they are documented so the full recipe is
+# visible in one place.
+#
+# Sources of the values: runs/nucleus_3d_ds3_8vol/training_config.json (frozen copy
+# in reference/nucleus_3d_ds3_8vol/) and prepared_data_nucleus_3d_ds3_8vol/
+# data_config.json, both written by the run; the voxel calibration of the prepared
+# per-sample volumes (data/nucleus_3d_ds3/*/image.tif: XY pixel size = 3 x native);
+# and the code at the snapshot commit (bb0c5ed) for the fixed parts. The code state
+# at the time of the nucleus run (trained right after mito_3d_border_8vol) is not
+# recorded separately; its training_config.json has the same fields as the mito run's.
+#
+# "ds3" = the model works on volumes downsampled 3x in XY (Z untouched):
+#   - training data: nuclei were exported from QuPath with downsample 3 (paired image
+#     + label slices at that downsample), so `convert` stacks already-downsampled slices
+#     and only multiplies the native XY pixel size by 3; `prepare` and `train` do no
+#     resampling themselves;
+#   - prediction: `predict` downsamples the native volume 3x in XY (Gaussian
+#     anti-aliasing + linear interpolation), runs the model, and upsamples the class
+#     probabilities back to native XY size before the argmax. The output has the
+#     native shape and calibration of the input.
+#   Note that training used QuPath's resampling and prediction uses the Python one
+#   above; they are similar but not identical.
+#
+# IMPORTANT - training data: the model was trained on 8 annotated volumes. 3 of them
+# (bn_*) come from a culture condition that is not part of the paper and are withheld
+# from the public data release. The `samples` list below holds the 5 released volumes
+# only, so re-running `prepare` + `train` with this file reproduces the recipe, NOT
+# the exact tiles or weights (the tile sampler shares one random generator across all
+# volumes in order).
+
+name: nucleus_3d_ds3_8vol
+
+# --- exmseg convert: QuPath per-slice export -> per-sample folders --------------
+convert:
+  downsample: 3.0        # QuPath export downsample of the nucleus annotations and paired image slices
+  border_value: null     # no boundary class for nuclei (2 classes: background, nucleus)
+
+# --- exmseg prepare: per-sample folders -> random 3D training tiles -------------
+prepare:
+  data_root: data/nucleus_3d_ds3        # folder holding one sub-folder per sample (override: --data_root)
+  samples:                              # processed in this order (order affects the random tiles)
+    - 2_nsc2_1_trial_nhsesterstarred_dapi_airyscan_processing
+    - nbmp_nhsesterstarred_cx43_488_1_airyscan_processing
+    - nbmp_tom20_2_airyscan_processing
+    - nbmp_tom20_3_airyscan_processing
+    - nmat_nhs_tom20_airyscanprocessing
+  output_dir: prepared_data_nucleus_3d_ds3
+  n_patches_per_volume: 400
+  patch_size: [16, 256, 256]            # Z, Y, X voxels at ds3 (the smallest volume is 358 px wide at ds3)
+  pos_fraction: 0.5                     # not in data_config.json: default of extract_patches, not passed by prepare_dataset
+  val_fraction: 0.2                     # tile-level split of the pooled tiles (see README, Limitations)
+  seed: 42
+  # fixed: normalisation = clip to 1st-99th percentile of each whole (ds3) volume, scale to [0, 1]
+  # fixed: class index = alphabetical order of label file names (01_interior -> 1)
+
+# --- exmseg train ---------------------------------------------------------------
+train:
+  prepared_dir: prepared_data_nucleus_3d_ds3   # output_dir of `prepare` (train_tiles/, val_tiles/)
+  output_dir: runs/nucleus_3d_ds3
+  learning_rate: 0.001                  # Adam (fixed optimizer)
+  batch_size: 8
+  num_epochs: 300                       # stopped early at epoch 287 (early stopping)
+  num_workers: 0
+  pin_memory: true
+  seed: 42                              # seeds torch/numpy/random; training is still not bit-reproducible
+  cache_dataset: true                   # all tiles in RAM (feasible at 256 px; ~12 MB per tile after casting)
+  class_weight: [0.2006, 0.7994]        # [background, nucleus] for both Dice and CE terms
+  grad_clip_max_norm: 1.0
+  early_stopping_patience: 50           # epochs without mean-Dice gain >= min_delta (0 = off)
+  early_stopping_min_delta: 0.001
+  use_lr_scheduler: true
+  lr_scheduler:                         # ReduceLROnPlateau on validation loss (fixed in code at training time)
+    factor: 0.5
+    patience: 50
+    min_lr: 1.0e-6
+  loss:                                 # MONAI DiceCELoss (fixed in code at training time)
+    lambda_dice: 0.5
+    lambda_ce: 0.5
+    # fixed: include_background=False (Dice term), softmax=True, to_onehot_y=True
+  # fixed: bfloat16 autocast + GradScaler; batches with a non-finite loss are skipped
+  # fixed: best checkpoint = highest mean foreground validation Dice (epoch 276: Dice 0.969)
+  # fixed augmentation (exmseg/transforms/transforms.py), as for the mitochondria model
+
+# --- model architecture (MONAI UNet, 3D, 1 input channel) ------------------------
+model:
+  n_classes: 2                          # 0 background, 1 nucleus
+  channels: [16, 32, 64, 128]
+  strides: [[1, 2, 2], [1, 2, 2], [2, 2, 2]]   # Z, Y, X; inputs need Z % 2 == 0 and Y, X % 8 == 0
+  num_res_units: 2
+  dropout: 0.1
+  # fixed: instance normalisation
+
+# --- exmseg predict -------------------------------------------------------------
+predict:
+  channel: 0                            # channel used if the input TIFF is ZCYX (NHS ester)
+  patch_size: [16, 256, 256]            # sliding-window size (at ds3) = training tile size
+  overlap: 0.25
+  sw_batch_size: 1
+  xy_downsample: 3.0                    # REQUIRED for this model: give the native-resolution volume
+  # fixed: whole-volume 1st-99th percentile normalisation (after downsampling), Gaussian
+  #        blending of overlapping windows, bfloat16 autocast, softmax, XY upsampling of the
+  #        probabilities to native size, argmax -> uint8 labels

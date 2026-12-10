@@ -39,3 +39,12 @@ def test_xy_downsample_returns_native_size():
     image = np.random.default_rng(0).random((4, 64, 64)).astype(np.float32)
     probs = predict_probabilities(model, image, "cpu", patch_size=(4, 32, 32), xy_downsample=2.0)
     assert probs.shape == (3, 4, 64, 64)
+
+
+def test_xy_downsample_3_two_classes_non_divisible_size():
+    """Nucleus-model path: 2 classes, factor 3, native size not divisible by 3."""
+    model = model_fn("cpu", n_classes=2).eval()
+    image = np.random.default_rng(1).integers(0, 4000, (4, 100, 98)).astype(np.uint16)
+    probs = predict_probabilities(model, image, "cpu", patch_size=(4, 32, 32), xy_downsample=3.0)
+    assert probs.shape == (2, 4, 100, 98) and probs.dtype == np.float32
+    np.testing.assert_allclose(probs.sum(0), 1.0, atol=1e-4)

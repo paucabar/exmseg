@@ -1,0 +1,24 @@
+{
+  "learning_rate": 0.001,
+  "batch_size": 8,
+  "num_epochs": 300,
+  "num_workers": 0,
+  "n_classes": 2,
+  "pin_memory": true,
+  "device": "cuda",
+  "train_dir": "prepared_data_nucleus_3d_ds3_8vol/train_tiles",
+  "val_dir": "prepared_data_nucleus_3d_ds3_8vol/val_tiles",
+  "load_checkpoint": false,
+  "model_name": "exmseg",
+  "output_dir": "runs/nucleus_3d_ds3_8vol",
+  "seed": 42,
+  "use_lr_scheduler": true,
+  "early_stopping_patience": 50,
+  "early_stopping_min_delta": 0.001,
+  "grad_clip_max_norm": 1.0,
+  "class_weight": [
+    0.2006,
+    0.7994
+  ],
+  "cache_dataset": true
+}

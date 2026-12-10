@@ -59,3 +59,26 @@ def test_prepare_train_predict(tmp_path, monkeypatch):
               "--input", "data/a/image.tif", "--output", "pred.tif"])
     with pytest.raises(SystemExit):
         main(["prepare", "--config", "cfg.yaml"])
+
+
+def test_predict_takes_nucleus_options_from_config(tmp_path, monkeypatch):
+    """`predict --config configs/nucleus_3d_ds3_8vol.yaml` must run at ds3 with 16x256x256 windows."""
+    from pathlib import Path
+
+    import exmseg.inference as inference
+    from exmseg.utils.model_building import model_fn
+
+    config = Path(__file__).resolve().parents[1] / "configs" / "nucleus_3d_ds3_8vol.yaml"
+    seen = {}
+
+    def fake_predict(model, image, device, **kwargs):
+        seen.update(kwargs)
+        return np.zeros((2,) + image.shape, dtype=np.float32)
+
+    monkeypatch.setattr(inference, "load_model", lambda w, d: (model_fn("cpu", n_classes=2), 2))
+    monkeypatch.setattr(inference, "predict_probabilities", fake_predict)
+    write_imagej_volume(tmp_path / "img.tif", np.zeros((4, 30, 33), dtype=np.uint16), 0.05, 0.25)
+    main(["predict", "--config", str(config), "--weights", "unused.pth", "--device", "cpu",
+          "--input", str(tmp_path / "img.tif"), "--output", str(tmp_path / "pred.tif")])
+    assert seen["xy_downsample"] == 3.0 and list(seen["patch_size"]) == [16, 256, 256]
+    assert tifffile.imread(tmp_path / "pred.tif").shape == (4, 30, 33)
